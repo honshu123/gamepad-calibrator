@@ -3,6 +3,11 @@
 A single-file gamepad tester that **learns** your controller's layout instead of assuming it.
 No build step, no dependencies, no network requests. Just open the HTML file.
 
+**[▶ 在线试用](https://honshu123.github.io/gamepad-calibrator/)** ·
+**[演示模式（不接手柄也能看）](https://honshu123.github.io/gamepad-calibrator/?demo=1)**
+
+推荐 Chrome / Edge。Safari 对 Gamepad API 支持较晚，Firefox 的轴映射也可能不同，验收请用 Chrome。
+
 Built because every existing web gamepad tester breaks on DInput-style controllers —
 the d-pad arrives as one axis with eight discrete values, both triggers share a single axis,
 and the right stick is not on axes 2/3. This one asks you to press each input once, then renders
