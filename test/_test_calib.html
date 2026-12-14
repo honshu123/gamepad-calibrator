@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>手柄实时测试 · Gamepad Live</title>
+<style>
+  :root{
+    --bg:#0c0e12; --panel:#141821; --panel2:#10141b;
+    --line:#232a36; --line2:#2e3746;
+    --txt:#e7edf7; --dim:#8794a8; --dim2:#5d6a7d;
+    --on:#4ea8ff; --on2:#8fd0ff; --trig:#ffb454; --warn:#ff8a5c; --ok:#54d68a;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:radial-gradient(ellipse 80% 50% at 50% -10%, rgba(78,168,255,.07), transparent 70%), var(--bg);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    font-size:14px;line-height:1.5;min-height:100vh;-webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 20px 40px}
+
+  header{display:flex;align-items:flex-start;gap:18px;flex-wrap:wrap;padding-bottom:15px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+  .dev{flex:1 1 340px;min-width:0}
+  .dev .label{font-size:10.5px;letter-spacing:.2em;color:var(--dim2);text-transform:uppercase;margin-bottom:5px}
+  .dev .name{font-size:20px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dev .name.none{color:var(--dim2);font-weight:400}
+  .dev .meta{margin-top:7px;display:flex;gap:7px;flex-wrap:wrap;align-items:center;font-size:11.5px;color:var(--dim)}
+  .chip{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border:1px solid var(--line2);border-radius:3px;color:var(--dim);font-size:11px;background:rgba(255,255,255,.015)}
+  .chip.ok{color:var(--ok);border-color:rgba(84,214,138,.35);background:rgba(84,214,138,.07)}
+  .chip.warn{color:var(--warn);border-color:rgba(255,138,92,.35);background:rgba(255,138,92,.07)}
+  .chip.on{color:var(--on);border-color:rgba(78,168,255,.4);background:rgba(78,168,255,.08)}
+  .side-status{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+  .hz{font-variant-numeric:tabular-nums;font-size:12px;color:var(--dim);text-align:right}
+  .hz b{color:var(--txt);font-weight:600;font-size:15px}
+  .hz small{color:var(--dim2);font-size:10px;display:block;margin-top:2px}
+  .btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .btn{border:1px solid var(--line2);background:rgba(255,255,255,.02);color:var(--dim);font-size:11.5px;padding:5px 11px;border-radius:3px;cursor:pointer;font-family:inherit;transition:.15s}
+  .btn:hover{color:var(--txt);border-color:#3d4859;background:rgba(255,255,255,.04)}
+  .btn.active{color:var(--on);border-color:rgba(78,168,255,.45);background:rgba(78,168,255,.1)}
+  .btn.primary{color:#08111c;background:var(--on);border-color:var(--on);font-weight:600}
+  .btn.primary:hover{background:var(--on2)}
+
+  .banner{display:none;margin-bottom:14px;padding:10px 14px;border-radius:4px;font-size:12.5px;
+    background:rgba(255,138,92,.08);border:1px solid rgba(255,138,92,.28);color:#ffb59b}
+  .banner.show{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+  .banner b{color:#ffd0bf;font-weight:600}
+
+  .grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}
+  .panel{background:linear-gradient(180deg,rgba(255,255,255,.022),rgba(255,255,255,0)),var(--panel);border:1px solid var(--line);border-radius:5px}
+
+  .stage{padding:8px 10px 12px;position:relative}
+  svg#pad{display:block;width:100%;height:auto}
+  .stage .hint{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:11px;color:var(--dim2);pointer-events:none}
+
+  .readout{padding:14px 14px 6px}
+  .panel .sec:last-child{padding-bottom:14px}
+  .sec{margin-bottom:15px}
+  .sec h3{margin:0 0 8px;font-size:10.5px;letter-spacing:.18em;color:var(--dim2);text-transform:uppercase;font-weight:500;display:flex;justify-content:space-between;align-items:baseline}
+  .sec h3 span{letter-spacing:0;color:var(--dim);font-size:11px;text-transform:none;font-variant-numeric:tabular-nums}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:12px;margin:0}
+  .kv dt{color:var(--dim2);font-size:11.5px}
+  .kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+
+  .rawgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:4px;margin-bottom:6px}
+  .cell{background:#12171f;border:1px solid #1f2733;border-radius:3px;padding:4px 2px;text-align:center;font-size:10px;color:var(--dim2);font-variant-numeric:tabular-nums;transition:.06s;overflow:hidden}
+  .cell b{display:block;font-size:11px;color:var(--dim);font-weight:600}
+  .cell.on{background:rgba(78,168,255,.18);border-color:rgba(78,168,255,.55);color:var(--on2)}
+  .cell.on b{color:#bfe3ff}
+
+  .keys{display:flex;flex-wrap:wrap;gap:5px;min-height:22px}
+  .keys span{font-size:11px;padding:2px 7px;border-radius:2px;background:rgba(78,168,255,.12);border:1px solid rgba(78,168,255,.3);color:var(--on2)}
+  .keys .none{background:none;border:none;color:var(--dim2);padding:0}
+
+  .calib{padding:14px;display:none}
+  .calib.show{display:block}
+  .calib .step{font-size:13px;margin-bottom:4px;color:var(--txt)}
+  .calib .step b{color:var(--on2);font-size:17px;font-weight:600}
+  .calib .sub{font-size:11.5px;color:var(--dim2);margin-bottom:12px}
+  .prog{height:3px;background:#1b212b;border-radius:2px;overflow:hidden;margin-bottom:12px}
+  .prog i{display:block;height:100%;background:var(--on);width:0%;transition:width .2s}
+  .calib .acts{display:flex;gap:8px;flex-wrap:wrap}
+  .calib .det{margin:10px 0 2px;font-size:11.5px;line-height:1.7;color:var(--dim2);
+    padding:8px 10px;border:1px dashed var(--line2);border-radius:4px;background:rgba(255,255,255,.012)}
+  .calib .det b{color:var(--on2);font-weight:600}
+  .calib .det .bad{color:#ffb454}
+  .calib .dbg{display:none;margin:10px 0 0;padding:10px;max-height:220px;overflow:auto;
+    font:11px/1.5 ui-monospace,Menlo,monospace;color:var(--dim);background:#0b0f14;
+    border:1px solid var(--line2);border-radius:4px;white-space:pre-wrap}
+  .calib .warn{margin-top:10px;font-size:11.5px;line-height:1.7;color:#ffb454;display:none}
+  .calib .warn.show{display:block}
+
+  .empty{padding:38px 20px;text-align:center;color:var(--dim2);background:linear-gradient(180deg,rgba(255,255,255,.022),rgba(255,255,255,0)),var(--panel);border:1px solid var(--line);border-radius:5px;margin-bottom:4px}
+  .empty h4{margin:0 0 12px;font-size:15px;color:var(--dim);font-weight:500}
+  .empty ol{margin:0 auto;padding:0;list-style:none;max-width:420px;text-align:left;font-size:12.5px;line-height:2}
+  .empty li{display:flex;gap:9px}
+  .empty li i{font-style:normal;flex:0 0 18px;height:18px;border-radius:50%;border:1px solid var(--line2);color:var(--dim2);font-size:10.5px;display:inline-flex;align-items:center;justify-content:center;margin-top:4px}
+  .note{margin-top:12px;font-size:11.5px;color:var(--dim2);line-height:1.75;padding:10px 12px;border-left:2px solid var(--line2);background:rgba(255,255,255,.012)}
+  .note b{color:var(--dim);font-weight:500}
+
+  @media (max-width:900px){
+    .grid{grid-template-columns:1fr}
+    .dev .name{font-size:17px}
+    .side-status{align-items:flex-start;width:100%}
+    .btns{justify-content:flex-start}
+  }
+  @media (max-width:560px){ .wrap{padding:15px 12px 28px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="dev">
+      <div class="label">当前设备</div>
+      <div class="name none" id="devName">未检测到手柄</div>
+      <div class="meta" id="devMeta"></div>
+    </div>
+    <div class="side-status">
+      <div class="hz"><b id="hzVal">0</b> 次/秒 <small>页面轮询 · 非回报率</small></div>
+      <div class="btns">
+        <button class="btn" id="btnCalib">标定键位</button>
+        <button class="btn" id="btnReset">还原标准</button>
+        <button class="btn" id="btnDemo">演示</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="banner" id="banner">
+    <div><b>非标准映射</b> —— 浏览器没认出手柄的键位顺序，图上位置可能全是错的。先点「标定键位」按一遍，之后才准。</div>
+    <button class="btn" id="btnCalib2">开始标定</button>
+  </div>
+
+  <div class="grid" id="mainGrid">
+    <section class="panel" id="padPanel">
+      <div class="stage" id="stage">
+        <svg id="pad" viewBox="146 -6 608 520" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="gBody" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#1f2836"/>
+              <stop offset="100%" stop-color="#151b25"/>
+            </linearGradient>
+            <linearGradient id="gTrig" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#26303f"/>
+              <stop offset="100%" stop-color="#1a222d"/>
+            </linearGradient>
+            <radialGradient id="gKnob" cx="38%" cy="34%" r="72%">
+              <stop offset="0%" stop-color="#6d8099"/>
+              <stop offset="62%" stop-color="#2b3646"/>
+              <stop offset="100%" stop-color="#1a222d"/>
+            </radialGradient>
+          </defs>
+
+          <path id="bodyPath" d="M200 110 C200 80 240 72 280 72 L620 72 C660 72 700 80 700 110 L700 230 C720 270 740 330 738 390 C736 450 700 478 665 465 C630 452 600 400 575 330 C555 300 345 300 325 330 C300 400 270 452 235 465 C200 478 164 450 162 390 C160 330 180 270 200 230 Z"
+                fill="url(#gBody)" stroke="#303c4f" stroke-width="2"/>
+
+          <g id="triggers">
+            <rect id="ltBg" x="265" y="8" width="120" height="26" rx="13" fill="url(#gTrig)" stroke="#2b3444" stroke-width="1.5"/>
+            <rect id="ltFill" x="265" y="8" width="120" height="26" rx="13" fill="#ffb454" opacity="0"/>
+            <text x="325" y="26" text-anchor="middle" font-size="11" fill="#7b8798" font-family="-apple-system,sans-serif">LT</text>
+            <rect id="rtBg" x="515" y="8" width="120" height="26" rx="13" fill="url(#gTrig)" stroke="#2b3444" stroke-width="1.5"/>
+            <rect id="rtFill" x="515" y="8" width="120" height="26" rx="13" fill="#ffb454" opacity="0"/>
+            <text x="575" y="26" text-anchor="middle" font-size="11" fill="#7b8798" font-family="-apple-system,sans-serif">RT</text>
+          </g>
+
+          <g id="bumpers">
+            <rect id="lbBg" x="257" y="42" width="146" height="26" rx="13" fill="url(#gTrig)" stroke="#2b3444" stroke-width="1.5"/>
+            <text x="330" y="60" text-anchor="middle" font-size="11" fill="#7b8798" font-family="-apple-system,sans-serif">LB</text>
+            <rect id="rbBg" x="497" y="42" width="146" height="26" rx="13" fill="url(#gTrig)" stroke="#2b3444" stroke-width="1.5"/>
+            <text x="570" y="60" text-anchor="middle" font-size="11" fill="#7b8798" font-family="-apple-system,sans-serif">RB</text>
+          </g>
+
+          <g id="lsGroup">
+            <circle cx="330" cy="164" r="46" fill="#121923" stroke="#232c39" stroke-width="1.5"/>
+            <circle cx="330" cy="164" r="32" fill="none" stroke="#1e2732" stroke-width="1" stroke-dasharray="3 5"/>
+            <circle id="lsRing" cx="330" cy="164" r="46" fill="none" stroke="#4ea8ff" stroke-width="2" opacity="0"/>
+            <circle id="lsKnob" cx="330" cy="164" r="28" fill="url(#gKnob)" stroke="#4a5c73" stroke-width="1.5"/>
+            <text id="lsLbl" x="330" y="170" text-anchor="middle" font-size="13" fill="#7c8b9e" font-family="-apple-system,sans-serif" font-weight="600">L</text>
+          </g>
+
+          <g id="dpad">
+            <path d="M312 219 h36 v36 h36 v36 h-36 v36 h-36 v-36 h-36 v-36 h36 z" fill="#232c3a"/>
+            <path id="dUpBg" d="M312 219 h36 v36 h-36 z" fill="#4ea8ff" fill-opacity="0"/>
+            <path id="dDnBg" d="M312 291 h36 v36 h-36 z" fill="#4ea8ff" fill-opacity="0"/>
+            <path id="dLtBg" d="M276 255 h36 v36 h-36 z" fill="#4ea8ff" fill-opacity="0"/>
+            <path id="dRtBg" d="M348 255 h36 v36 h-36 z" fill="#4ea8ff" fill-opacity="0"/>
+            <path d="M312 219 h36 v36 h36 v36 h-36 v36 h-36 v-36 h-36 v-36 h36 z"
+                  fill="none" stroke="#3a4759" stroke-width="1.5" stroke-linejoin="round"/>
+            <path id="dUpAr" d="M322 245 h16 l-8 -13 z" fill="#5c6f8a"/>
+            <path id="dDnAr" d="M322 301 h16 l-8 13 z" fill="#5c6f8a"/>
+            <path id="dLtAr" d="M293 265 v16 l-13 -8 z" fill="#5c6f8a"/>
+            <path id="dRtAr" d="M367 265 v16 l13 -8 z" fill="#5c6f8a"/>
+          </g>
+
+          <g id="face">
+            <circle id="bYBg" cx="570" cy="112" r="22" fill="#232c3a" stroke="#3a4759" stroke-width="1.5"/>
+            <text x="570" y="119" text-anchor="middle" font-size="13" fill="#6c7a8c" font-family="-apple-system,sans-serif" font-weight="600" id="tY">Y</text>
+            <circle id="bXBg" cx="526" cy="158" r="22" fill="#232c3a" stroke="#3a4759" stroke-width="1.5"/>
+            <text x="526" y="165" text-anchor="middle" font-size="13" fill="#6c7a8c" font-family="-apple-system,sans-serif" font-weight="600" id="tX">X</text>
+            <circle id="bBBg" cx="614" cy="158" r="22" fill="#232c3a" stroke="#3a4759" stroke-width="1.5"/>
+            <text x="614" y="165" text-anchor="middle" font-size="13" fill="#6c7a8c" font-family="-apple-system,sans-serif" font-weight="600" id="tB">B</text>
+            <circle id="bABg" cx="570" cy="204" r="22" fill="#232c3a" stroke="#3a4759" stroke-width="1.5"/>
+            <text x="570" y="211" text-anchor="middle" font-size="13" fill="#6c7a8c" font-family="-apple-system,sans-serif" font-weight="600" id="tA">A</text>
+          </g>
+
+          <g id="rsGroup">
+            <circle cx="570" cy="282" r="46" fill="#121923" stroke="#232c39" stroke-width="1.5"/>
+            <circle cx="570" cy="282" r="32" fill="none" stroke="#1e2732" stroke-width="1" stroke-dasharray="3 5"/>
+            <circle id="rsRing" cx="570" cy="282" r="46" fill="none" stroke="#4ea8ff" stroke-width="2" opacity="0"/>
+            <circle id="rsKnob" cx="570" cy="282" r="28" fill="url(#gKnob)" stroke="#4a5c73" stroke-width="1.5"/>
+            <text id="rsLbl" x="570" y="288" text-anchor="middle" font-size="13" fill="#7c8b9e" font-family="-apple-system,sans-serif" font-weight="600">R</text>
+          </g>
+
+          <g id="center">
+            <rect id="viewBg" x="400" y="197" width="32" height="18" rx="5" fill="#232c3a" stroke="#3a4759" stroke-width="1.2"/>
+            <text x="416" y="210" text-anchor="middle" font-size="8.5" fill="#5f6d80" font-family="-apple-system,sans-serif">VIEW</text>
+            <circle id="homeBg" cx="450" cy="206" r="12" fill="#232c3a" stroke="#3a4759" stroke-width="1.2"/>
+            <rect id="menuBg" x="468" y="197" width="32" height="18" rx="5" fill="#232c3a" stroke="#3a4759" stroke-width="1.2"/>
+            <text x="484" y="210" text-anchor="middle" font-size="8.5" fill="#5f6d80" font-family="-apple-system,sans-serif">MENU</text>
+          </g>
+        </svg>
+        <div class="hint" id="stageHint"></div>
+      </div>
+    </section>
+
+    <section class="panel readout">
+      <div class="sec">
+        <h3>摇杆 <span id="stickSum">—</span></h3>
+        <dl class="kv">
+          <dt>左 X / Y</dt><dd id="kvL">0.000 / 0.000</dd>
+          <dt>右 X / Y</dt><dd id="kvR">0.000 / 0.000</dd>
+          <dt>左 幅度 / 角度</dt><dd id="kvLA">0.000 / —</dd>
+          <dt>右 幅度 / 角度</dt><dd id="kvRA">0.000 / —</dd>
+        </dl>
+      </div>
+
+      <div class="sec">
+        <h3>扳机 <span id="trigSum">—</span></h3>
+        <dl class="kv">
+          <dt>LT</dt><dd id="kvLT">0.00</dd>
+          <dt>RT</dt><dd id="kvRT">0.00</dd>
+          <dt>累计按压</dt><dd id="kvCount">0</dd>
+        </dl>
+      </div>
+
+      <div class="sec">
+        <h3>当前按下</h3>
+        <div class="keys" id="keyList"><span class="none">无</span></div>
+      </div>
+      <div class="sec">
+        <h3>原始按键 <span id="btnCount">0</span></h3>
+        <div class="rawgrid" id="rawBtns"></div>
+      </div>
+
+      <div class="sec">
+        <h3>原始轴 <span id="axisCount">0</span></h3>
+        <div class="rawgrid" id="rawAxes"></div>
+      </div>
+
+    </section>
+  </div>
+
+  <section class="panel calib" id="calibPanel" style="margin-top:16px">
+    <div class="step" id="calibStep">准备标定</div>
+    <div class="sub" id="calibSub">按提示依次按下对应按键，程序会记录它在浏览器里的真实编号。</div>
+    <div class="prog"><i id="calibProg"></i></div>
+    <div class="det" id="calibDet">等待输入…</div>
+    <div class="acts">
+      <button class="btn" id="btnForce">按当前输入绑定</button>
+      <button class="btn" id="btnRetry">重试这一步</button>
+      <button class="btn" id="btnSkip">跳过这一步</button>
+      <button class="btn" id="btnCancel">取消</button>
+      <button class="btn" id="btnTrace">导出诊断</button>
+    </div>
+    <pre class="dbg" id="calibDbg"></pre>
+    <div class="warn" id="calibWarn"></div>
+  </section>
+
+  <div class="empty" id="empty">
+    <h4>还没有检测到手柄</h4>
+    <ol>
+      <li><i>1</i><span>蓝牙手柄：系统里配对好，然后<b>按一下手柄任意键</b></span></li>
+      <li><i>2</i><span>USB 有线：插上后同样按一下键</span></li>
+      <li><i>3</i><span>仍不出现：换 USB 口 / 换线，或把柄切到 PC（XInput）模式</span></li>
+    </ol>
+  </div>
+
+  <div class="note" id="note">
+    <b>关于这个页面：</b>它只读浏览器暴露的 Gamepad 数据，不发任何请求、不写任何外部存储；标定结果只存在本机 localStorage。
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+
+var STD = { a:0,b:1,x:2,y:3,lb:4,rb:5,lt:6,rt:7,view:8,menu:9,l3:10,r3:11,up:12,down:13,left:14,right:15,home:16 };
+var NAMES = { a:'A',b:'B',x:'X',y:'Y',lb:'LB',rb:'RB',lt:'LT',rt:'RT',view:'View',menu:'Menu',l3:'L3',r3:'R3',up:'↑',down:'↓',left:'←',right:'→',home:'Home' };
+var VENDORS = { '045e':'Microsoft','054c':'Sony','057e':'Nintendo','0f0d':'HORI','2dc8':'8BitDo','046d':'Logitech','0b05':'ASUS','28de':'Valve','24c6':'PowerA','0e6f':'PDP','0738':'Mad Catz','37d7':'Flydigi','20d6':'Flydigi' };
+
+var demo=false, selIndex=-1, pressCount=0;
+var prevPressed={}, hzFrames=0, lastHz=0, hzSamples=[];
+var map=null, mapSource='standard', padKey='';
+var calib=null;
+
+/* ---------- 工具 ---------- */
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+function f3(v){ return (v>=0?'':'') + v.toFixed(3); }
+function f2(v){ return v.toFixed(2); }
+
+function parseId(id){
+  var m = id.match(/^(.*?)\s*\((.*)\)\s*$/);
+  var name = m ? m[1] : id;
+  var tail = m ? m[2] : '';
+  var v = tail.match(/Vendor:\s*([0-9a-f]{4})/i);
+  var p = tail.match(/Product:\s*([0-9a-f]{4})/i);
+  name = name.replace(/\s*\(.*?\)\s*/g,'').trim();
+  return { name:name||'未知手柄', vendor:v?v[1]:'', product:p?p[1]:'' };
+}
+
+function storeKey(info){ return 'padmap:' + (info.vendor||'') + ':' + (info.product||'') + ':' + info.name; }
+
+function loadMap(key){
+  try{ var s = localStorage.getItem(key); if(s) return JSON.parse(s); }catch(e){}
+  return null;
+}
+function saveMap(key, m){
+  try{ localStorage.setItem(key, JSON.stringify(m)); }catch(e){}
+}
+
+/* ---------- 演示手柄 ---------- */
+function makeDemoPad(t){
+  var btns=[], i;
+  for(i=0;i<17;i++) btns.push({pressed:false,value:0});
+  var lx=Math.sin(t*0.85)*0.82, ly=Math.cos(t*1.15)*0.82;
+  var rx=Math.sin(t*0.55+1.7)*0.62, ry=Math.cos(t*0.72+0.4)*0.62;
+  var lt=Math.max(0,Math.sin(t*0.62)), rt=Math.max(0,Math.sin(t*0.62+2.4));
+  btns[6]={pressed:lt>0.02,value:lt}; btns[7]={pressed:rt>0.02,value:rt};
+  var bl=function(ph,sp){ return Math.sin(t*sp+ph)>0.86; };
+  if(bl(0,1.7)) btns[0]={pressed:true,value:1};
+  if(bl(2.1,1.3)) btns[1]={pressed:true,value:1};
+  if(bl(4.2,1.1)) btns[2]={pressed:true,value:1};
+  if(bl(5.6,1.9)) btns[3]={pressed:true,value:1};
+  if(bl(1.2,0.9)) btns[4]={pressed:true,value:1};
+  if(bl(3.3,0.8)) btns[5]={pressed:true,value:1};
+  if(Math.sin(t*0.45)>0.9) btns[12]={pressed:true,value:1};
+  if(Math.sin(t*0.45+3.1)>0.9) btns[13]={pressed:true,value:1};
+  if(Math.sin(t*0.38+1.2)>0.93) btns[14]={pressed:true,value:1};
+  if(Math.sin(t*0.38+4.0)>0.93) btns[15]={pressed:true,value:1};
+  return { id:'演示手柄 DEMO PAD (STANDARD GAMEPAD Vendor: 045e Product: 0b13)',
+    index:0, connected:true, mapping:'standard', timestamp:t*1000,
+    axes:[lx,ly,rx,ry], buttons:btns };
+}
+
+function getPads(){
+  if(demo) return [makeDemoPad(performance.now()/1000)];
+  var list = navigator.getGamepads ? navigator.getGamepads() : [];
+  var out=[], i;
+  for(i=0;i<list.length;i++) if(list[i]) out.push(list[i]);
+  return out;
+}
+function currentPad(){
+  var pads=getPads(); if(!pads.length) return null;
+  var p=null, i;
+  for(i=0;i<pads.length;i++) if(pads[i].index===selIndex) p=pads[i];
+  return p || pads[0];
+}
+
+/* ---------- 设备头 ---------- */
+var lastSig='';
+function renderDevice(pad, pads){
+  var sig = pads.map(function(p){return p.index+':'+p.id;}).join('|') + '#' + (pad?pad.index:-1) + '#' + demo + '#' + mapSource;
+  if(sig===lastSig) return;
+  lastSig=sig;
+
+  if(!pad){
+    $('devName').textContent='未检测到手柄';
+    $('devName').className='name none';
+    $('devMeta').innerHTML='';
+    $('empty').style.display='';
+    $('mainGrid').style.display='none';
+    $('banner').className='banner';
+    return;
+  }
+  $('empty').style.display='none';
+  $('mainGrid').style.display='';
+
+  var info=parseId(pad.id);
+  $('devName').textContent=info.name;
+  $('devName').className='name';
+
+  var chips=['<span class="chip ok">已连接</span>'];
+  if(pad.mapping==='standard') chips.push('<span class="chip on">浏览器标准映射</span>');
+  else chips.push('<span class="chip warn">非标准映射</span>');
+  if(info.vendor) chips.push('<span class="chip">'+((VENDORS[info.vendor.toLowerCase()]||'') + ' ' + info.vendor.toUpperCase()).trim()+'</span>');
+  if(info.product) chips.push('<span class="chip">PID '+info.product.toUpperCase()+'</span>');
+  chips.push('<span class="chip">'+(pad.buttons?pad.buttons.length:0)+' 键 / '+(pad.axes?pad.axes.length:0)+' 轴</span>');
+  if(mapSource==='custom') chips.push('<span class="chip ok">已标定</span>');
+  $('devMeta').innerHTML=chips.join('');
+
+  var needCalib = (pad.mapping!=='standard') && mapSource!=='custom';
+  $('banner').className = needCalib ? 'banner show' : 'banner';
+}
+
+/* ---------- 地图取值 ---------- */
+function btnAt(pad,i){
+  if(i==null||i<0) return null;
+  var b=pad.buttons?pad.buttons[i]:null;
+  return b||null;
+}
+function isDown(pad,i){
+  var b=btnAt(pad,i); if(!b) return false;
+  return !!(b.pressed || (b.value>0.5));
+}
+function btnVal(pad,i){
+  var b=btnAt(pad,i); if(!b) return 0;
+  return typeof b.value==='number' ? b.value : (b.pressed?1:0);
+}
+function axAt(pad,i){
+  var a=pad.axes?pad.axes[i]:null;
+  return (typeof a==='number')?a:0;
+}
+/* spec 可以是：
+   -1/undefined（未绑定）
+   数字（按键序号）
+   {mode:'axis', i, val, tol}      值匹配：hat 一根轴编 8 个方向，只能靠值区分
+   {mode:'axis', i, rest, dir, thr} 方向匹配：模拟量（摇杆之类） */
+function keyOn(pad, spec){
+  if(spec==null) return false;
+  if(typeof spec==='number') return spec<0?false:isDown(pad,spec);
+  if(spec.mode==='axis'){
+    var a=axAt(pad,spec.i);
+    if(typeof spec.val==='number'){
+      return Math.abs(a-spec.val) <= (spec.tol||0.1);
+    }
+    var d=(a-(spec.rest||0))*(spec.dir||1);
+    return d > (spec.thr||0.15);
+  }
+  return false;
+}
+function keyVal(pad, spec){
+  if(spec==null) return 0;
+  if(typeof spec==='number') return spec<0?0:btnVal(pad,spec);
+  if(spec.mode==='axis'){
+    if(typeof spec.val==='number') return keyOn(pad,spec)?1:0;
+    var d=(axAt(pad,spec.i)-(spec.rest||0))*(spec.dir||1);
+    return clamp(d,0,1);
+  }
+  return 0;
+}
+function trigVal(pad,t){
+  if(!t) return 0;
+  if(t.mode==='btn') return btnVal(pad,t.i);
+  var a=axAt(pad,t.i);
+  var rng=t.peak-t.rest;
+  if(Math.abs(rng)<0.001) return 0;
+  return clamp((a-t.rest)/rng,0,1);
+}
+
+/* ---------- SVG 高亮 ---------- */
+function setOn(el,on){
+  if(!el) return;
+  el.setAttribute('opacity', on?'1':'0');
+}
+function paintBtn(id,on,noStroke){
+  var el=$(id); if(!el) return;
+  el.setAttribute('fill', on?'#4ea8ff':'#232c3a');
+  if(!noStroke) el.setAttribute('stroke', on?'#8fd0ff':'#3a4759');
+}
+function paintTrig(bgId,fillId,val){
+  var bg=$(bgId), fill=$(fillId);
+  if(!bg||!fill) return;
+  fill.setAttribute('opacity', (val*0.9).toFixed(3));
+  bg.setAttribute('stroke', val>0.02?'#ffb454':'#2b3444');
+}
+
+/* ---------- 主循环 ---------- */
+function tick(now){
+  requestAnimationFrame(tick);
+
+  hzFrames++;
+  if(now-lastHz>=500){
+    hzSamples.push(hzFrames/((now-lastHz)/1000));
+    if(hzSamples.length>4) hzSamples.shift();
+    var avg=hzSamples.reduce(function(a,b){return a+b;},0)/hzSamples.length;
+    $('hzVal').textContent=Math.round(avg);
+    hzFrames=0; lastHz=now;
+  }
+
+  var pads=getPads(), pad=currentPad();
+  renderDevice(pad,pads);
+  if(!pad) return;
+
+  var info=parseId(pad.id);
+  var key=storeKey(info);
+  if(key!==padKey){
+    padKey=key;
+    var saved=loadMap(key);
+    if(saved && saved.btns){ map=saved; mapSource='custom'; }
+    else { map={btns:STD, trig:null}; mapSource=(pad.mapping==='standard')?'standard':'raw'; }
+    lastSig='';
+  }
+
+  var m=map.btns;
+  var i, b, on;
+
+  /* 摇杆 */
+  var a=pad.axes||[];
+  var stk=map.sticks || { l:{xi:0,yi:1,xr:0,yr:0,xs:1,ys:1}, r:{xi:2,yi:3,xr:0,yr:0,xs:1,ys:1} };
+  function sVal(sp,isY){
+    var idx = isY ? sp.yi : sp.xi;
+    var rst = isY ? (sp.yr||0) : (sp.xr||0);
+    var sgn = isY ? (sp.ys||1) : (sp.xs||1);
+    return clamp(sgn*(axAt(pad,idx)-rst), -1, 1);
+  }
+  var lx=sVal(stk.l,false), ly=sVal(stk.l,true);
+  var rx=sVal(stk.r,false), ry=sVal(stk.r,true);
+  var kL=$('lsKnob'), kR=$('rsKnob');
+  if(kL){ kL.setAttribute('cx',(330+clamp(lx,-1,1)*20).toFixed(1)); kL.setAttribute('cy',(164+clamp(ly,-1,1)*20).toFixed(1)); kL.setAttribute('opacity','1'); }
+  if(kR){ kR.setAttribute('cx',(570+clamp(rx,-1,1)*20).toFixed(1)); kR.setAttribute('cy',(282+clamp(ry,-1,1)*20).toFixed(1)); kR.setAttribute('opacity','1'); }
+  $('lsRing').setAttribute('opacity', Math.hypot(lx,ly)>0.15?'0.9':'0');
+  $('rsRing').setAttribute('opacity', Math.hypot(rx,ry)>0.15?'0.9':'0');
+  $('lsLbl').setAttribute('opacity', Math.hypot(lx,ly)>0.15?'0':'1');
+  $('rsLbl').setAttribute('opacity', Math.hypot(rx,ry)>0.15?'0':'1');
+
+  $('kvL').textContent=f3(lx)+' / '+f3(ly);
+  $('kvR').textContent=f3(rx)+' / '+f3(ry);
+  var mL=Math.hypot(lx,ly), mR=Math.hypot(rx,ry);
+  $('kvLA').textContent=mL.toFixed(3)+' / '+(mL>0.06?(Math.atan2(-ly,lx)*180/Math.PI).toFixed(0)+'°':'—');
+  $('kvRA').textContent=mR.toFixed(3)+' / '+(mR>0.06?(Math.atan2(-ry,rx)*180/Math.PI).toFixed(0)+'°':'—');
+  $('stickSum').textContent='L '+mL.toFixed(2)+' · R '+mR.toFixed(2);
+
+  /* 扳机 */
+  var lt=0, rt=0;
+  if(map.trig && (map.trig.lt || map.trig.rt)){
+    lt = map.trig.lt ? trigVal(pad,map.trig.lt) : keyVal(pad,m.lt);
+    rt = map.trig.rt ? trigVal(pad,map.trig.rt) : keyVal(pad,m.rt);
+  }else{
+    lt=keyVal(pad,m.lt); rt=keyVal(pad,m.rt);
+  }
+  paintTrig('ltBg','ltFill',lt); paintTrig('rtBg','rtFill',rt);
+  $('kvLT').textContent=f2(lt); $('kvRT').textContent=f2(rt);
+  $('trigSum').textContent='LT '+Math.round(lt*100)+'% · RT '+Math.round(rt*100)+'%';
+
+  /* 肩键 */
+  on=keyOn(pad,m.lb); paintBtn('lbBg',on);
+  on=keyOn(pad,m.rb); paintBtn('rbBg',on);
+
+  /* ABXY */
+  [['bABg','tA',m.a],['bBBg','tB',m.b],['bXBg','tX',m.x],['bYBg','tY',m.y]].forEach(function(t){
+    var on=keyOn(pad,t[2]);
+    paintBtn(t[0],on);
+    var tx=$(t[1]); if(tx) tx.setAttribute('fill', on?'#071019':'#6c7a8c');
+  });
+
+  /* 十字 */
+  [['dUpBg','dUpAr',m.up],['dDnBg','dDnAr',m.down],
+   ['dLtBg','dLtAr',m.left],['dRtBg','dRtAr',m.right]].forEach(function(t){
+    var on=keyOn(pad,t[2]);
+    var el=$(t[0]); if(el) el.setAttribute('fill-opacity', on?'1':'0');
+    var ar=$(t[1]); if(ar) ar.setAttribute('fill', on?'#08202f':'#5c6f8a');
+  });
+
+  /* 中键 */
+  paintBtn('viewBg',keyOn(pad,m.view));
+  paintBtn('menuBg',keyOn(pad,m.menu));
+  var hb=$('homeBg');
+  if(hb){ hb.setAttribute('fill', keyOn(pad,m.home)?'#4ea8ff':'#232c3a'); hb.setAttribute('stroke', keyOn(pad,m.home)?'#8fd0ff':'#3a4759'); }
+
+  /* 原始数据 */
+  var btns=pad.buttons||[], axes=pad.axes||[];
+  var rb='', ra='', down=[];
+  for(i=0;i<btns.length;i++){
+    b=btns[i];
+    var v=b.value||0, pr=!!b.pressed;
+    rb+='<div class="cell'+(pr?' on':'')+'"><b>'+i+'</b>'+(v>0?v.toFixed(2):'·')+'</div>';
+    if(pr) down.push(i);
+    if(pr && !prevPressed[i]) pressCount++;
+    prevPressed[i]=pr;
+  }
+  for(i=0;i<axes.length;i++){
+    var av=axes[i]||0;
+    ra+='<div class="cell'+(Math.abs(av)>0.15?' on':'')+'"><b>'+i+'</b>'+av.toFixed(2)+'</div>';
+  }
+  $('rawBtns').innerHTML=rb;
+  $('rawAxes').innerHTML=ra;
+  $('btnCount').textContent=btns.length;
+  $('axisCount').textContent=axes.length;
+  $('kvCount').textContent=pressCount;
+
+  if(down.length){
+    $('keyList').innerHTML=down.map(function(n){return '<span>#'+n+'</span>';}).join('');
+  }else{
+    $('keyList').innerHTML='<span class="none">无</span>';
+  }
+
+  if(calib) calibTick(pad, btns, axes);
+}
+
+/* ---------- 标定 ---------- */
+var STEPS = [
+  {k:'a',    label:'A（下）'},
+  {k:'b',    label:'B（右）'},
+  {k:'x',    label:'X（左）'},
+  {k:'y',    label:'Y（上）'},
+  {k:'lb',   label:'LB 左肩键'},
+  {k:'rb',   label:'RB 右肩键'},
+  {k:'lt',   label:'LT 左扳机', type:'trig'},
+  {k:'rt',   label:'RT 右扳机', type:'trig'},
+  {k:'view', label:'View / Back'},
+  {k:'menu', label:'Menu / Start'},
+  {k:'up',   label:'十字键 ↑'},
+  {k:'down', label:'十字键 ↓'},
+  {k:'left', label:'十字键 ←'},
+  {k:'right',label:'十字键 →'},
+  {k:'lx', label:'左摇杆推到最右', type:'stick', stick:'l', axis:'x'},
+  {k:'ly', label:'左摇杆推到最上', type:'stick', stick:'l', axis:'y'},
+  {k:'rx', label:'右摇杆推到最右', type:'stick', stick:'r', axis:'x'},
+  {k:'ry', label:'右摇杆推到最上', type:'stick', stick:'r', axis:'y'},
+  {k:'rest', label:'全部松开', type:'rest'}
+];
+var calibWarn='';
+var calibTrace=[];
+
+function btnStates(pad){
+  return (pad.buttons||[]).map(function(b){ return !!(b.pressed||(b.value||0)>0.5); });
+}
+
+function startCalib(){
+  var pad=currentPad();
+  if(!pad){ return; }
+  var ax=(pad.axes||[]).slice();
+  calib={ i:0, out:{btns:{},trig:{},sticks:{l:{},r:{}}}, used:{},
+          neutral:ax, rest:null, center:null,
+          prevAxes:null, axPrev:null, stable:0, settleT:0,
+          holding:null, peak:0, holdT:0 };
+  calibWarn='';
+  calibTrace=[];
+  $('calibDbg').style.display='none';
+  $('calibDbg').textContent='';
+  $('calibWarn').className='warn';
+  $('calibWarn').textContent='';
+  $('calibPanel').className='panel calib show';
+  $('btnCalib').className='btn active';
+  enterStep(pad);
+  updateCalibUI();
+  $('calibPanel').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+function enterStep(pad){
+  var ax=(pad.axes||[]).slice();
+  var neu=calib.neutral||ax;
+  calib.rest=null;
+  calib.prevAxes=ax;
+  /* 以上一步留下的姿态作为“已偏离”，必须先回中再按，才算是新的一次输入 */
+  calib.axPrev=ax.map(function(v,i){ return Math.abs((v||0)-(neu[i]||0)); });
+  calib.stable=0;
+  calib.settleT=performance.now();
+  calib.holding=null;
+  calib.peak=0;
+  calib.stickHold=0;
+}
+
+function updateCalibUI(){
+  var st=STEPS[calib.i];
+  if(!st) return;
+  $('calibStep').innerHTML='第 '+(calib.i+1)+' / '+STEPS.length+' 步：'
+    + (st.type==='rest' ? '<b>全部松开</b>'
+      : (st.type==='stick' ? '<b>'+st.label+'</b>' : '按下 <b>'+st.label+'</b>'));
+  $('calibSub').textContent = st.type==='trig'
+    ? '按到底，然后松开；程序取整个行程。'
+    : (st.type==='rest'
+        ? '所有键松开、摇杆回中，程序记录各轴的零点。'
+        : (st.type==='stick'
+            ? '推到底停一下，程序据此认出这根摇杆用的是哪两根轴。'
+            : '按下后保持一下，程序会记录它在浏览器里的真实编号（按键或轴）。'));
+  $('calibProg').style.width=((calib.i)/STEPS.length*100).toFixed(1)+'%';
+}
+
+function nextStep(){
+  calib.i++;
+  if(calib.i>=STEPS.length){ finishCalib(); return; }
+  var p=currentPad();
+  if(!p){ cancelCalib(); return; }
+  enterStep(p);
+  updateCalibUI();
+}
+
+function skipStep(){
+  if(!calib) return;
+  var st=STEPS[calib.i];
+  if(st) calibTrace.push(st.k+' -> 跳过');
+  nextStep();
+}
+
+function finishCalib(){
+  var pad=currentPad();
+  if(!pad){ cancelCalib(); return; }
+  var center = calib.center || (pad.axes||[]).slice();
+  var out=calib.out;
+
+  var m={btns:{}, trig:{}};
+  Object.keys(STD).forEach(function(k){
+    var v=out.btns[k];
+    if(v==null){ m.btns[k]=-1; return; }
+    if(typeof v==='object' && v.mode==='axis' && typeof v.val!=='number'){
+      v.rest = (typeof center[v.i]==='number') ? center[v.i] : (v.rest||0);
+      v.dir = v.dir||1;
+      v.thr = 0.15;
+    }
+    m.btns[k]=v;
+  });
+  ['lt','rt'].forEach(function(k){
+    var t=out.trig[k];
+    if(!t) return;
+    if(t.mode==='axis'){
+      t.rest = (typeof center[t.i]==='number') ? center[t.i] : (t.rest||0);
+    }
+    m.trig[k]=t;
+  });
+  if(!m.trig.lt && !m.trig.rt) m.trig=null;
+
+  var sk=out.sticks||{l:{},r:{}};
+  function packStick(o,dx,dy){
+    return {
+      xi: o.x? o.x.i : dx,  yi: o.y? o.y.i : dy,
+      xr: o.x? o.x.rest : 0, yr: o.y? o.y.rest : 0,
+      xs: o.x? o.x.sign : 1, ys: o.y? o.y.sign : 1
+    };
+  }
+  m.sticks={ l:packStick(sk.l||{},0,1), r:packStick(sk.r||{},2,3) };
+
+  /* 缺键清单 */
+  var miss=[];
+  var sname={ 'l.x':'左摇杆横', 'l.y':'左摇杆竖', 'r.x':'右摇杆横', 'r.y':'右摇杆竖' };
+  ['l','r'].forEach(function(sd){
+    ['x','y'].forEach(function(ax2){
+      if(!(sk[sd]&&sk[sd][ax2])) miss.push(sname[sd+'.'+ax2]);
+    });
+  });
+  ['a','b','x','y','lb','rb','lt','rt','view','menu','up','down','left','right'].forEach(function(k){
+    var bound = (m.btns[k]!=null && m.btns[k]!==-1);
+    if(k==='lt'||k==='rt') bound = !!(m.trig && m.trig[k]) || bound;
+    if(!bound) miss.push(NAMES[k]);
+  });
+
+  saveMap(storeKey(parseId(pad.id)), m);
+  map=m; mapSource='custom'; lastSig='';
+
+  calib=null;
+  $('btnCalib').className='btn';
+
+  if(miss.length){
+    calibWarn='以下项没识别到：'+miss.join('、')
+      +'。若是按键，多半走独立 HID 报告，浏览器不给，得用 WebHID 直读；若是摇杆，点「重试这一步」再推一次。';
+    $('calibWarn').textContent=calibWarn;
+    $('calibWarn').className='warn show';
+    $('calibPanel').className='panel calib show';
+    $('calibStep').innerHTML='标定完成，但有<b>'+miss.length+' 项没识别</b>';
+    $('calibSub').textContent='其余键已生效。缺的键见下方提示。';
+    $('calibDet').innerHTML='';
+    $('calibProg').style.width='100%';
+    $('stageHint').textContent='已标定（缺 '+miss.join('、')+'）';
+  }else{
+    $('calibPanel').className='panel calib';
+    $('stageHint').textContent='已按标定结果渲染';
+  }
+}
+
+function cancelCalib(){
+  calib=null;
+  $('calibPanel').className='panel calib';
+  $('btnCalib').className='btn';
+}
+
+function calibTick(pad, btns, axes){
+  var st=STEPS[calib.i];
+  if(!st) return;
+
+  /* 收尾：等全部松开，记录零点 */
+  if(st.type==='rest'){
+    var allUp=btns.every(function(b){ return !(b.pressed||(b.value||0)>0.5); });
+    var moved=false, q;
+    for(q=0;q<axes.length;q++){
+      if(Math.abs((axes[q]||0)-(calib.prevAxes[q]||0))>0.02){ moved=true; break; }
+    }
+    calib.prevAxes=axes.slice();
+    if(allUp && !moved) calib.stable++; else calib.stable=0;
+    $('calibDet').innerHTML = (allUp && !moved)
+      ? '基准稳定 · 正在记录零点'
+      : '<span class="bad">还有输入没回中</span> · 把手完全松开';
+    if(calib.stable>=12){
+      calib.center=axes.slice();
+      finishCalib();
+    }
+    return;
+  }
+
+  /* 摇杆：找当前偏转最大的那根轴，连认三帧才作数 */
+  if(st.type==='stick'){
+    var neu0=calib.neutral||axes;
+    /* 已被按键/扳机占掉的轴不能再当摇杆：十字键那根 hat 轴也是普通轴，
+       值匹配的绑定不占 used，不排掉就会被摇杆步骤抢走（左摇杆横向曾绑到轴9） */
+    var claimed={};
+    (function(){
+      var k, v;
+      for(k in calib.out.btns){ v=calib.out.btns[k];
+        if(v && typeof v==='object' && v.mode==='axis') claimed[v.i]=1; }
+      for(k in calib.out.trig){ v=calib.out.trig[k];
+        if(v && v.mode==='axis') claimed[v.i]=1; }
+    })();
+    var list=[], bi=-1, bd=0, ii;
+    for(ii=0;ii<axes.length;ii++){
+      if(calib.used['a'+ii] || claimed[ii]) continue;
+      var dvv=(axes[ii]||0)-(neu0[ii]||0);
+      list.push({i:ii, d:dvv});
+      if(Math.abs(dvv)>Math.abs(bd)){ bd=dvv; bi=ii; }
+    }
+    list.sort(function(x,y){ return Math.abs(y.d)-Math.abs(x.d); });
+    var top=list.slice(0,3).map(function(o){
+      return '轴'+o.i+' '+(o.d>0?'+':'')+o.d.toFixed(2);
+    }).join(' · ');
+
+    if(bi>=0 && Math.abs(bd)>0.5){
+      calib.stickHold=(calib.stickHold||0)+1;
+      $('calibDet').innerHTML='<b>轴 '+bi+'</b> = '+(axes[bi]||0).toFixed(2)+' · 保持住（'+top+'）';
+      if(calib.stickHold>=3){
+        var sg = (st.axis==='y') ? (bd<0?1:-1) : (bd>0?1:-1);
+        calib.out.sticks[st.stick][st.axis]={i:bi, rest:neu0[bi]||0, sign:sg};
+        calib.used['a'+bi]=1;
+        calibTrace.push(st.stick+st.axis+' -> 轴'+bi+(sg>0?'':'（反向）'));
+        calib.stickHold=0;
+        nextStep();
+      }
+      return;
+    }
+    calib.stickHold=0;
+    $('calibDet').innerHTML='<span class="bad">没看到摇杆偏转</span> · 推到最右/最上并停一下'
+      + (top ? '（当前偏移：'+top+'）' : '');
+    return;
+  }
+
+  /* 收集当前偏离最大的输入（按键按值，轴按“相对初始零点”的偏离 + 上升沿） */
+  var neu=calib.neutral||axes;
+  var cands=[], i, v, d, pd;
+  for(i=0;i<btns.length;i++){
+    if(calib.used['b'+i]) continue;
+    v=btns[i].value||0;
+    if(btns[i].pressed || v>0.35) cands.push({kind:'btn', i:i, score:(btns[i].pressed?1:0.5)+v, v:v});
+  }
+  for(i=0;i<axes.length;i++){
+    d=(axes[i]||0)-(neu[i]||0);
+    pd=calib.axPrev[i]||0;
+    calib.axPrev[i]=Math.abs(d);
+    if(Math.abs(d)>0.12 && pd<=0.12){
+      /* 扳机允许复用同一根轴（有的手柄 LT/RT 共用一根：-1 左 / +1 右） */
+      var reused = !!calib.used['a'+i];
+      if(reused && st.type!=='trig') continue;
+      cands.push({kind:'ax', i:i, score:Math.abs(d)*(reused?0.6:1), v:axes[i]||0, rest:neu[i]||0, sign:d>0?1:-1});
+    }
+  }
+  cands.sort(function(x,y){ return y.score-x.score; });
+
+  if(!cands.length && !calib.holding){
+    /* 分辨两种“没反应”：输入还在偏离（没回中） vs 真的什么都没有 */
+    var stuck=[];
+    for(i=0;i<axes.length;i++){
+      var dv=(axes[i]||0)-(neu[i]||0);
+      if(Math.abs(dv)>0.35) stuck.push('轴'+i+'='+(dv>0?'+':'')+dv.toFixed(2));
+    }
+    for(i=0;i<btns.length;i++){ if(btns[i].pressed||(btns[i].value||0)>0.2) stuck.push('键'+i+'='+(btns[i].value||0).toFixed(2)); }
+    $('calibDet').innerHTML = stuck.length
+      ? '<span class="bad">'+stuck.join('、')+'</span> 偏离零点 · 先松开；松开后仍不过，点「按当前输入绑定」'
+      : '<span class="bad">没检测到输入变化</span> · 若确实按了，说明这个键不在 Gamepad API 里';
+    return;
+  }
+
+  /* 扳机：已经在按了，就等松手取行程极值（必须在“没候选就返回”之前处理） */
+  if(st.type==='trig' && calib.holding){
+    var h=calib.holding;
+    var curV = (h.mode==='btn')
+      ? ((btns[h.i]&&(btns[h.i].value||0))||0)
+      : (axes[h.i]||0);
+    if(h.mode==='axis'){
+      var dev=Math.abs(curV-h.rest);
+      if(dev>calib.peak){ calib.peak=dev; h.peak=curV; }
+      $('calibDet').innerHTML='<b>轴 '+h.i+'</b> 行程 '+(h.peak).toFixed(2)+' · 松手完成';
+    }else{
+      $('calibDet').innerHTML='<b>按键 '+h.i+'</b> = '+curV.toFixed(2)+' · 松手完成';
+    }
+    var released = (h.mode==='btn')
+      ? !(btns[h.i] && (btns[h.i].pressed||(btns[h.i].value||0)>0.2))
+      : Math.abs(curV-h.rest)<0.2;
+    if(released || performance.now()-calib.holdT>1500){
+      if(h.mode==='axis' && Math.abs((h.peak||0)-h.rest)<0.3){ calib.holding=null; return; }
+      calib.out.trig[st.k]=h;
+      calibTrace.push(st.k+' -> '+(h.mode==='btn'?('按键'+h.i):('轴'+h.i+' 行程 '+h.rest.toFixed(2)+'→'+h.peak.toFixed(2))));
+      calib.used[(h.mode==='btn'?'b':'a')+h.i]=1;
+      calib.holding=null;
+      nextStep();
+    }
+    return;
+  }
+
+  if(!cands.length) return;
+  var c=cands[0];
+
+  /* 扳机：第一次按下，开始记录 */
+  if(st.type==='trig'){
+    calib.holding = (c.kind==='btn')
+      ? {mode:'btn', i:c.i}
+      : {mode:'axis', i:c.i, rest:c.rest, peak:c.v};
+    calib.peak = (c.kind==='btn') ? c.v : Math.abs(c.v-c.rest);
+    calib.holdT = performance.now();
+    return;
+  }
+
+  /* 普通键：按键记序号；轴记「轴号 + 方向 + 零点」 */
+  if(c.kind==='btn'){
+    calib.out.btns[st.k]=c.i;
+    calib.used['b'+c.i]=1;
+    calibTrace.push(st.k+' -> 按键'+c.i+' ('+c.v.toFixed(2)+')');
+  }else{
+    calib.out.btns[st.k]={mode:'axis', i:c.i, val:c.v, tol:0.1};
+    calibTrace.push(st.k+' -> 轴'+c.i+' 值 '+c.v.toFixed(3));
+  }
+  nextStep();
+}
+
+/* ---------- 按钮绑定 ---------- */
+$('btnCalib').addEventListener('click', function(){
+  if(calib) cancelCalib(); else startCalib();
+});
+$('btnCalib2').addEventListener('click', startCalib);
+$('btnSkip').addEventListener('click', skipStep);
+$('btnRetry').addEventListener('click', function(){
+  if(!calib) return;
+  var p=currentPad(); if(!p) return;
+  enterStep(p);
+  $('calibDet').innerHTML='已重置这一步，重新来一次';
+});
+$('btnForce').addEventListener('click', function(){
+  if(!calib) return;
+  var st=STEPS[calib.i];
+  var pad=currentPad(); if(!pad||!st) return;
+  var btns=pad.buttons||[], axes=pad.axes||[], neu=calib.neutral||axes;
+  var bestB=-1, bestBv=0, bestA=-1, bestAd=0, i;
+  for(i=0;i<btns.length;i++){
+    var v=btns[i].value||0;
+    if((btns[i].pressed||v>0) && v>=bestBv && !calib.used['b'+i]){ bestBv=v; bestB=i; }
+  }
+  for(i=0;i<axes.length;i++){
+    if(calib.used['a'+i] && st.type!=='trig') continue;
+    var d=Math.abs((axes[i]||0)-(neu[i]||0));
+    if(d>bestAd){ bestAd=d; bestA=i; }
+  }
+  if(st.type==='trig'){
+    if(bestAd>=bestBv && bestA>=0 && bestAd>0.05){
+      calib.out.trig[st.k]={mode:'axis', i:bestA, rest:neu[bestA]||0, peak:axes[bestA]||0};
+      calib.used['a'+bestA]=1;
+      calibTrace.push(st.k+' -> 轴'+bestA+' 强制');
+    }else if(bestB>=0){
+      calib.out.trig[st.k]={mode:'btn', i:bestB};
+      calib.used['b'+bestB]=1;
+      calibTrace.push(st.k+' -> 按键'+bestB+' 强制');
+    }else return;
+  }else{
+    if(bestAd>bestBv && bestA>=0 && bestAd>0.05){
+      calib.out.btns[st.k]={mode:'axis', i:bestA, val:(axes[bestA]||0), tol:0.1};
+      calibTrace.push(st.k+' -> 轴'+bestA+' 值 '+(axes[bestA]||0).toFixed(3)+' 强制');
+    }else if(bestB>=0){
+      calib.out.btns[st.k]=bestB;
+      calib.used['b'+bestB]=1;
+      calibTrace.push(st.k+' -> 按键'+bestB+' 强制');
+    }else return;
+  }
+  nextStep();
+});
+$('btnTrace').addEventListener('click', function(){
+  var pad=currentPad();
+  var o={
+    id: pad?pad.id:'',
+    mapping: pad?pad.mapping:'',
+    buttons: pad?(pad.buttons||[]).length:0,
+    axes: pad?(pad.axes||[]).length:0,
+    neutral: calib?calib.neutral:(pad?(pad.axes||[]):[]),
+    now: pad?{b:(pad.buttons||[]).map(function(b){return +(b.value||0).toFixed(2);}),
+              a:(pad.axes||[]).map(function(v){return +(v||0).toFixed(2);})}:null,
+    trace: calibTrace
+  };
+  var el=$('calibDbg');
+  el.textContent=JSON.stringify(o);
+  el.style.display='block';
+  el.scrollIntoView({block:'nearest'});
+});
+$('btnCancel').addEventListener('click', cancelCalib);
+
+$('btnReset').addEventListener('click', function(){
+  var pad=currentPad(); if(!pad) return;
+  var info=parseId(pad.id);
+  try{ localStorage.removeItem(storeKey(info)); }catch(e){}
+  calibWarn='';
+  calibTrace=[];
+  $('calibDbg').style.display='none';
+  $('calibDbg').textContent='';
+  $('calibWarn').className='warn';
+  map={btns:STD, trig:null};
+  mapSource=(pad.mapping==='standard')?'standard':'raw';
+  lastSig='';
+  $('stageHint').textContent='';
+  cancelCalib();
+});
+
+$('btnDemo').addEventListener('click', function(){
+  demo=!demo;
+  this.className = demo ? 'btn active' : 'btn';
+  selIndex=-1; lastSig=''; pressCount=0;
+  if(demo){ map={btns:STD,trig:null}; mapSource='standard'; padKey=''; }
+});
+
+/* ---------- 连接事件 ---------- */
+window.addEventListener('gamepadconnected', function(e){
+  lastSig=''; selIndex=e.gamepad.index;
+});
+window.addEventListener('gamepaddisconnected', function(){
+  lastSig=''; padKey='';
+});
+
+/* ---------- 提示文案 ---------- */
+setInterval(function(){
+  var pad=currentPad();
+  if(!pad || calib) return;
+  if(calibWarn) $('stageHint').textContent='已标定，但缺键：'+calibWarn.replace(/^.*读不到：/,'').replace(/。.*$/,'');
+  else if(mapSource==='custom') $('stageHint').textContent='已按标定结果渲染';
+  else if(pad.mapping==='standard') $('stageHint').textContent='浏览器标准映射 · 键位由系统给出';
+  else $('stageHint').textContent='未标定 · 图上位置仅为默认假设';
+}, 800);
+
+if(/[?&]demo=1/.test(location.search)){
+  demo=true;
+  $('btnDemo').className='btn active';
+}
+
+
+/* ==== TEST HARNESS (仅测试页) ==== */
+/* 按真机 Vader 5S Pro 的实测数据造：15 键 / 11 轴
+   hat 全部编在轴 9 上（中心 -1.2857，八个方向各一档），LT=轴8，RT=轴10，静止 -1 */
+var NEU=[0.0039,0.0039,0.0039,0,0,0.0039,0,0,-1,-1.2857,-1];
+var fake={ id:'Vader 5S Pro (Vendor: 37d7 Product: 2816)',
+  index:0, connected:true, mapping:'', timestamp:0,
+  axes:NEU.slice(), buttons:[] };
+for(var _i=0;_i<15;_i++) fake.buttons.push({pressed:false,value:0});
+navigator.getGamepads=function(){ return [fake]; };
+function neutral(){ fake.axes=NEU.slice(); for(var i=0;i<15;i++) fake.buttons[i]={pressed:false,value:0}; }
+function setAx(i,v){ fake.axes[i]=v; }
+function setBtn(i,on){ fake.buttons[i]={pressed:!!on,value:on?1:0}; }
+
+var PLAN={
+  0:function(){ setBtn(0,1); },        /* A */
+  1:function(){ setBtn(1,1); },        /* B */
+  2:function(){ setBtn(3,1); },        /* X */
+  3:function(){ setBtn(4,1); },        /* Y */
+  4:function(){ setBtn(6,1); },        /* LB */
+  5:function(){ setBtn(7,1); },        /* RB */
+  6:function(){ setAx(8,1); },         /* LT */
+  7:function(){ setAx(10,1); },        /* RT */
+  8:function(){ setBtn(10,1); },       /* View */
+  9:function(){ setBtn(11,1); },       /* Menu */
+  10:function(){ setAx(9,-1.0); },     /* ↑ */
+  11:function(){ setAx(9,0.143); },    /* ↓ */
+  12:function(){ setAx(9,0.714); },    /* ← */
+  13:function(){ setAx(9,-0.429); },   /* → */
+  14:function(){ setAx(0,1); },         /* 左摇杆最右 */
+  15:function(){ setAx(1,-1); },        /* 左摇杆最上 */
+  16:function(){ setAx(2,1); },         /* 右摇杆最右 */
+  17:function(){ setAx(4,-1); },        /* 右摇杆最上（真机在轴4，不在轴3） */
+  18:neutral
+};
+
+var last=-1, phase=0, tp=0, log=[], started=false;
+setTimeout(function(){ document.getElementById('btnCalib').click(); started=true; }, 400);
+
+function drive(){
+  requestAnimationFrame(drive);
+  if(!started || !calib) return;
+  var i=calib.i, now=performance.now();
+  if(i!==last){ last=i; neutral(); phase=0; tp=now; return; }
+  if(phase===0 && now-tp>140){
+    phase=1; tp=now; log.push('step'+i);
+    if(PLAN[i]) PLAN[i]();
+  }else if(phase===1 && now-tp>340){
+    phase=2; neutral();
+  }
+}
+requestAnimationFrame(drive);
+
+window.__dbg=function(){
+  return JSON.stringify({i:calib?calib.i:-1, rest:calib?calib.rest:null,
+    det:document.getElementById('calibDet').textContent,
+    step:document.getElementById('calibStep').textContent, log:log});
+};
+
+setTimeout(function(){
+  var key='';
+  for(var k in localStorage){ if(k.indexOf('padmap:')===0) key=k; }
+  var out={ map:key?JSON.parse(localStorage.getItem(key)):null,
+            warn:document.getElementById('calibWarn').textContent,
+            step:document.getElementById('calibStep').textContent,
+            hint:document.getElementById('stageHint').textContent };
+  document.body.setAttribute('data-result', JSON.stringify(out));
+  console.log('RESULT'+JSON.stringify(out));
+}, 20000);
+
+/* 标定后验证渲染：逐个给输入，读 SVG 状态 */
+setTimeout(function(){
+  var seq=[
+    ['neutral', function(){ neutral(); }],
+    ['up',      function(){ neutral(); setAx(9,-1.0); }],
+    ['down',    function(){ neutral(); setAx(9,0.143); }],
+    ['left',    function(){ neutral(); setAx(9,0.714); }],
+    ['right',   function(){ neutral(); setAx(9,-0.429); }],
+    ['upLeft',  function(){ neutral(); setAx(9,1.0); }],
+    ['LTfull',  function(){ neutral(); setAx(8,1); }],
+    ['RTfull',  function(){ neutral(); setAx(10,1); }],
+    ['LsRight', function(){ neutral(); setAx(0,1); }],
+    ['LsUp',    function(){ neutral(); setAx(1,-1); }],
+    ['RsRight', function(){ neutral(); setAx(2,1); }],
+    ['RsUp',    function(){ neutral(); setAx(4,-1); }],
+    ['RsDown',  function(){ neutral(); setAx(4,1); }],
+    ['RTnone',  function(){ neutral(); }]
+  ];
+  var idx=0, rows=[];
+  function step(){
+    if(idx>=seq.length){
+      document.body.setAttribute('data-verify', JSON.stringify(rows));
+      return;
+    }
+    var it=seq[idx++]; it[1]();
+    setTimeout(function(){
+      rows.push(it[0]+' L='+document.getElementById('kvL').textContent
+        +' R='+document.getElementById('kvR').textContent
+        +' up='+document.getElementById('dUpBg').getAttribute('fill-opacity')
+        +' dn='+document.getElementById('dDnBg').getAttribute('fill-opacity')
+        +' lf='+document.getElementById('dLtBg').getAttribute('fill-opacity')
+        +' rt='+document.getElementById('dRtBg').getAttribute('fill-opacity')
+        +' LT='+document.getElementById('kvLT').textContent
+        +' RT='+document.getElementById('kvRT').textContent);
+      step();
+    },260);
+  }
+  step();
+},20600);
+/* ==== /TEST HARNESS ==== */
+
+requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
